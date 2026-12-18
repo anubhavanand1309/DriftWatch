@@ -78,3 +78,29 @@ def test_analyze_no_common_columns_raises():
         assert False, "should have raised ValueError"
     except ValueError:
         pass
+
+
+def test_analyze_skips_text_columns_with_too_many_values():
+    old = pd.DataFrame({"id": [f"name_{i}" for i in range(200)], "x": rng.normal(0, 1, 200)})
+    new = pd.DataFrame({"id": [f"other_{i}" for i in range(200)], "x": rng.normal(0, 1, 200)})
+    result = de.analyze(old, new)
+    status = dict(zip(result["Column"], result["Status"]))
+    assert status["id"] == "Skipped"
+    assert status["x"] == "Stable"
+    # skipped columns must not break the verdict
+    assert de.overall_verdict(result).startswith("Stable")
+
+
+# ---------------------------------------------------------------------------
+# These two tests check the function YOU write: count_status in drift_engine.py
+# ---------------------------------------------------------------------------
+def test_count_status_counts_each_status():
+    result = pd.DataFrame(
+        {"Status": ["Drift", "Drift", "Stable", "Warning", "Stable", "Skipped"]}
+    )
+    assert de.count_status(result) == {"Drift": 2, "Warning": 1, "Stable": 2}
+
+
+def test_count_status_includes_zero_counts():
+    result = pd.DataFrame({"Status": ["Stable", "Stable", "Stable"]})
+    assert de.count_status(result) == {"Drift": 0, "Warning": 0, "Stable": 3}
